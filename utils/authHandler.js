@@ -9,10 +9,10 @@ module.exports = {
             }
             else {
                 let authorizationToken = req.headers.authorization;
-                if (!authorizationToken.startsWith("Bearer")) {
+                if (!authorizationToken || !authorizationToken.startsWith("Bearer")) {
                     res.status(403).send({
-                        message: "ban chua dang nhap"
-                    })
+                        message: "You are not logged in."
+                    });
                     return;
                 }
                 token = authorizationToken.split(' ')[1];
@@ -23,28 +23,35 @@ module.exports = {
                 next();
             } else {
                 res.status(403).send({
-                    message: "ban chua dang nhap"
-                })
+                    message: "Session expired. Please log in again."
+                });
             }
         } catch (error) {
             res.status(403).send({
-                message: "ban chua dang nhap"
-            })
-            return;
+                message: "Invalid token. Please log in."
+            });
         }
     },
-    checkRole: function (...requiredRole) {
+
+    checkRole: function (...requiredRoles) {
         return async function (req, res, next) {
-            let userId = req.userId;
-            let getUser = await userController.FindByID(userId);
-            let roleName = getUser.role.name;
-            if (requiredRole.includes(roleName)) {
-                next()
-            } else {
-                res.status(403).send({
-                    message: "ban khong co quyen"
-                })
+            try {
+                let userId = req.userId;
+                let getUser = await userController.FindByID(userId);
+                let roleName = getUser.role.name;
+
+                if (requiredRoles.includes(roleName)) {
+                    next();
+                } else {
+                    res.status(403).send({
+                        message: "You do not have the required permissions."
+                    });
+                }
+            } catch (error) {
+                res.status(500).send({
+                    message: "Error checking roles."
+                });
             }
-        }
+        };
     }
-}
+};

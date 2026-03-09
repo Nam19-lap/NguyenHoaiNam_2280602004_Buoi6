@@ -1,5 +1,7 @@
 var express = require("express");
 let userModel = require("../schemas/users");
+let bcrypt = require("bcrypt");
+
 module.exports = {
     CreateAnUser: async function (username, password,
         email, role, fullName, avatarUrl, status
@@ -23,7 +25,7 @@ module.exports = {
                 _id: id,
                 isDeleted: false 
             }).populate({
-                path:'role', select:'name'
+                path: 'role', select: 'name'
             });
     },
     FindByUsername: async function (username) {
@@ -32,12 +34,28 @@ module.exports = {
                 username: username,
                 isDeleted: false
             }
-        )
+        );
     },
     getAllUser: async function () {
         let users = await userModel
             .find({ isDeleted: false }).
-            populate({ path: 'role', select: 'name' })
+            populate({ path: 'role', select: 'name' });
         return users;
+    },
+    changePassword: async function (userId, oldPassword, newPassword) {
+        let user = await userModel.findById(userId);
+        if (!user) {
+            throw new Error("User not found");
+        }
+
+        let isMatch = bcrypt.compareSync(oldPassword, user.password);
+        if (!isMatch) {
+            throw new Error("Old password is incorrect");
+        }
+
+        let salt = bcrypt.genSaltSync(10);
+        user.password = bcrypt.hashSync(newPassword, salt);
+        await user.save();
+        return { message: "Password updated successfully" };
     }
-}
+};
